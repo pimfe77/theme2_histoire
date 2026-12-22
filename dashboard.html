@@ -1,0 +1,33 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Suivi 1848</title>
+<style>*{box-sizing:border-box}body{font:16px system-ui;background:#f4f5f2;color:#163149;margin:4vw auto;width:94%;max-width:1300px}h1{font:normal clamp(28px,4vw,48px) Georgia;margin:10px 0}small{font-weight:650;letter-spacing:1px;color:#18685e}button,input,select,textarea{font:inherit;border:1px solid #bacbc9;border-radius:7px;background:white;color:inherit;padding:10px;margin:4px 0}button{cursor:pointer;background:#105b55;color:white}table{width:100%;border-collapse:collapse;background:white;white-space:nowrap;font-size:14px}th,td{padding:11px 9px;text-align:center;border-bottom:1px solid #dde4e6}th{background:#15344a;color:white;position:sticky;top:0}td:first-child{text-align:left}td button{background:none;border:none;color:inherit;padding:0;font-weight:600;text-decoration:underline}tr.off{color:#647281;background:#eef0f2}tr:hover{background:#e1efec}.ok{color:#08694f;font-weight:bold}dialog{width:min(680px,95vw);border:0;border-radius:16px;color:inherit;padding:24px}dialog::backdrop{background:#14253888}article{white-space:pre-wrap;overflow-wrap:anywhere}textarea{width:100%;height:100px}#summary{font-size:18px;font-weight:600}#msg{min-height:24px}a{color:#135b55}</style>
+<small>HISTOIRE / PREMIÈRE</small><h1>1848 — Suivi de la classe</h1>
+<form id="auth"><label>Mot de passe enseignant <input type="password" required autocomplete="current-password" id="pwd"></label> <button>Se connecter</button></form>
+<p id="msg" role="status"></p><main hidden id="panel"><select id="cl" aria-label="Classe"></select> <input id="search" placeholder="Rechercher un élève"> <button id="refresh">Actualiser</button> <button id="exporter">Export Excel (CSV)</button> <button id="out">Déconnexion</button>
+<p id="summary"></p><div style="overflow:auto;max-height:65vh"><table><thead><tr><th>Élève</th><th>Classe</th><th>Février</th><th>Suffrage</th><th>Libertés</th><th>Limites</th><th>Bilan</th><th>QCM / 10</th><th>Progression</th><th>Dernier envoi</th></tr></thead><tbody id="body"></tbody></table></div><p>Chaque note renseignée et le QCM validé comptent pour un sixième. Clique sur un nom pour lire les réponses et corriger. La grille affiche le dernier envoi par élève, à l’heure de Beyrouth.</p></main>
+<dialog id="details"><button id="close" style="float:right">Fermer</button><h2 id="who"></h2><select id="attempt" aria-label="Session"></select><article id="notes"></article><label>Correction privée<textarea id="comment" maxlength="5000"></textarea></label><button id="save">Enregistrer</button><p id="feedback"></p></dialog>
+<script src="config.js"></script><script>
+const el=id=>document.getElementById(id), date=v=>v?new Date(v).toLocaleString('fr-FR',{timeZone:'Asia/Beirut'}):'Jamais', pct=r=>Math.round(100*(r[3]||0))+'%';
+let pass='',rows=[],view=[],busy=false,group;
+function draw(){
+ view=rows.filter(g=>(!el('cl').value||g[0][0]===el('cl').value)&&g[0][1].toLowerCase().includes(el('search').value.toLowerCase()));
+ el('summary').textContent=view.length+' élèves · '+view.filter(g=>g[0][2]).length+' connectés · '+view.filter(g=>g[0][3]===1).length+' parcours terminés';
+ el('body').replaceChildren();
+ for(const g of view){const r=g[0],tr=el('body').insertRow();if(!r[2])tr.className='off';
+ const b=document.createElement('button');b.textContent=r[1];tr.insertCell().append(b);b.onclick=()=>openDetail(g);
+ tr.insertCell().textContent=r[0];for(let i=5;i<10;i++){let td=tr.insertCell();td.textContent=r[i]?.trim()?'✓':'—';if(td.textContent==='✓')td.className='ok'}
+ for(let v of [r[4]===0?0:r[4]||'—',pct(r),date(r[2])])tr.insertCell().textContent=v}
+}
+async function read(){
+ if(busy)return;busy=true;el('msg').textContent='Actualisation…';
+ try{let x=await service({action:'lecture',pass});rows=x.rows.map(g=>g.sort((a,b)=>Date.parse(b[2])-Date.parse(a[2])));
+ let c=el('cl'),prev=c.value;c.replaceChildren(new Option('Toutes les classes',''),...[...new Set(rows.map(g=>g[0][0]))].map(v=>new Option(v,v)));c.value=prev;
+ el('auth').hidden=true;el('pwd').value='';el('panel').hidden=false;el('msg').textContent='Mis à jour à '+new Date().toLocaleTimeString('fr-FR');draw()
+ }catch(e){el('msg').textContent=e.message;if(e.message.includes('refusé')){pass='';el('panel').hidden=true;el('auth').hidden=false}}
+ finally{busy=false}}
+function openDetail(g){group=g;el('who').textContent=g[0][1];el('attempt').replaceChildren(...g.map((r,i)=>new Option(date(r[2]),i)));show();el('details').showModal()}
+function show(){let r=group[+el('attempt').value];el('notes').textContent=r[2]?['Révolution de février','Droit de vote','Libertés et abolition','Limites','Bilan','QCM'].map((n,i)=>n+'\n'+(r[5+i]||'—')).join('\n\n'):'Aucun envoi';el('comment').value=r[11]||'';el('feedback').textContent='';el('save').disabled=!r[2]}
+el('save').onclick=async()=>{let r=group[+el('attempt').value],comment=el('comment').value;try{await service({action:'corriger',pass,classe:r[0],name:r[1],date:r[2],comment});r[11]=comment;el('feedback').textContent='Correction enregistrée.'}catch(e){el('feedback').textContent=e.message}};
+el('auth').onsubmit=e=>{e.preventDefault();pass=el('pwd').value;read()};el('attempt').onchange=show;el('close').onclick=()=>el('details').close();el('out').onclick=()=>location.reload();el('cl').onchange=el('search').oninput=draw;el('refresh').onclick=read;
+setInterval(()=>{if(pass&&!document.hidden&&!el('details').open&&!el('panel').hidden)read()},30000);
+el('exporter').onclick=()=>{let a=document.createElement('a'),csv=[["Classe","Nom et prénom","Dernier envoi","Progression","QCM sur 10","Février","Suffrage","Libertés","Limites","Bilan","Réponses QCM","Correction"],...view.flat().map(r=>Array.from({length:12},(_,i)=>i===2?date(r[2]):i===3?pct(r):r[i]??''))].map(row=>row.map(x=>'"'+String(x).replace(/^(?=\s*[=+@-])/,"'").replaceAll('"','""')+'"').join(';')).join('\r\n');a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv'}));a.download='suivi-1848.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+</script></html>

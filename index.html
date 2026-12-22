@@ -788,7 +788,7 @@ const storageStatus = document.getElementById("storage");
 const notePrefix = "capsule-1848:notes:" + location.pathname + ":";
 let storage;
 try {
-  storage = window.localStorage;
+  storage = {getItem:()=>null,setItem:()=>{}};
   for (const field of noteFields) {
     field.value = storage.getItem(notePrefix + field.dataset.note) ?? "";
   }
@@ -893,6 +893,8 @@ quizForm.addEventListener("change", clearQuizCorrection);
 quizForm.addEventListener("reset", clearQuizCorrection);
 
 </script>
+<script src="config.js"></script>
+<script src="suivi.js"></script>
 </body>
 </html>
 
